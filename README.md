@@ -10,6 +10,7 @@ Java 21, Spring Boot, Spring Data JPA, Spring Security, JWT, MySQL, JUnit, HTML,
 - Role-based access: admins add movies and shows, users book seats
 - Seats are created automatically for each show
 - Pessimistic locking prevents double booking, tested with 10 simultaneous requests
+- - Users can view and cancel their tickets; cancelled seats become available again
 
 ## APIs
 | Method | URL | Access |
@@ -22,7 +23,8 @@ Java 21, Spring Boot, Spring Data JPA, Spring Security, JWT, MySQL, JUnit, HTML,
 | POST | /api/shows | Admin |
 | GET | /api/shows/{id}/seats | Public |
 | POST | /api/bookings | Logged-in user |
-
+| GET | /api/bookings | Logged-in user |
+| POST | /api/bookings/{id}/cancel | Logged-in user |
 ## How to Run
 1. Create a MySQL database named `movie_booking`
 2. Create `secret.properties` next to `pom.xml`:

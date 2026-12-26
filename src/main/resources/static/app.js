@@ -301,9 +301,13 @@ $("cancelPay").addEventListener("click", () => {
 });
 
 function ticket(booking, note) {
+  // a cancelled booking keeps its seat numbers only as text, because the seats are free again
+  const seats = booking.cancelled
+    ? booking.cancelledSeats.split(", ")
+    : booking.seats.map(s => s.seatNumber);
   const details = fillDetails(el("dl"), {
     "Show": when(booking.show.showTime),
-    "Seats": booking.seats.map(s => s.seatNumber).join(", "),
+    "Seats": seats.join(", "),
     "Total": rupees(booking.totalAmount),
     "Booked by": booking.userEmail
   });
@@ -311,9 +315,9 @@ function ticket(booking, note) {
   const main = el("div", "ticketMain");
   main.append(el("p", "muted", note), el("h1", "", booking.show.movie.title), details);
   const stub = el("div", "stub");
-  stub.append(el("span", "", "Admit"), el("strong", "", booking.seats.length),
+  stub.append(el("span", "", booking.cancelled ? "Cancelled" : "Admit"), el("strong", "", seats.length),
     el("span", "", "No. " + String(booking.id).padStart(5, "0")));
-  const box = el("div", "ticket");
+  const box = el("div", booking.cancelled ? "ticket cancelled" : "ticket");
   box.append(main, stub);
   return box;
 }
@@ -326,10 +330,34 @@ function showTicket(booking, note) {
 
 async function openTickets() {
   const bookings = await api("/bookings");
-  $("tickets").replaceChildren(...bookings.map(b =>
-    ticket(b, new Date(b.show.showTime) > new Date() ? "Upcoming show" : "Past show")));
+  $("tickets").replaceChildren(...bookings.map(b => {
+    const upcoming = new Date(b.show.showTime) > new Date();
+    const wrap = el("div", "ticketWrap");
+    wrap.append(ticket(b, b.cancelled ? "Cancelled" : upcoming ? "Upcoming show" : "Past show"));
+    if (upcoming && !b.cancelled) {
+      const button = el("button", "plain", "Cancel ticket");
+      button.setAttribute("aria-label", `Cancel ticket number ${b.id} for ${b.show.movie.title}`);
+      button.addEventListener("click", () => cancelTicket(b, button));
+      wrap.append(button);
+    }
+    return wrap;
+  }));
   if (!bookings.length) $("tickets").textContent = "You have no tickets yet. Book a movie and it will appear here.";
   openPage("ticketsPage");
+}
+
+function cancelTicket(booking, button) {
+  const seats = booking.seats.map(s => s.seatNumber).join(", ");
+  if (!confirm(`Do you want to cancel this ticket?\n\n${booking.show.movie.title}, seats ${seats}\n\nPress OK to cancel the ticket, or Cancel to keep it.`)) return;
+  button.disabled = true; // stops double clicks
+  run(async () => {
+    await api(`/bookings/${booking.id}/cancel`, {});
+    await openTickets();
+    say("Ticket cancelled. The seats are free again.");
+  }, {
+    404: "This ticket was not found.",
+    409: "This ticket can't be cancelled. It is already cancelled, or the show has started."
+  }).finally(() => { button.disabled = false; });
 }
 
 // ---------- admin ----------

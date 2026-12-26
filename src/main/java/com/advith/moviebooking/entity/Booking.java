@@ -36,4 +36,8 @@ public class Booking {
 
     @Column(nullable = false)
     private LocalDateTime bookedAt;
+    @Column(nullable = false)
+    private boolean cancelled = false;
+
+    private String cancelledSeats; // seat numbers kept for history, like "B1, B2"
 }

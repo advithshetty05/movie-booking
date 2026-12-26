@@ -26,4 +26,8 @@ public class BookingController {
     public List<Booking> getMyBookings(Principal principal) {
         return bookingService.getMyBookings(principal.getName());
     }
+    @PostMapping("/{id}/cancel")
+    public Booking cancel(@PathVariable Long id, Principal principal) {
+        return bookingService.cancel(id, principal.getName());
+    }
 }

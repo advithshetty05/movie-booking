@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -51,7 +52,31 @@ public class BookingService {
         booking.setBookedAt(LocalDateTime.now());
         return bookingRepository.save(booking);
     }
+
     public List<Booking> getMyBookings(String userEmail) {
         return bookingRepository.findByUserEmailOrderByIdDesc(userEmail);
+    }
+
+    @Transactional
+    public Booking cancel(Long bookingId, String userEmail) {
+        // finds only this user's booking, and locks it
+        Booking booking = bookingRepository.findWithLockByIdAndUserEmail(bookingId, userEmail)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Booking not found"));
+
+        if (booking.isCancelled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Already cancelled");
+        }
+        if (!booking.getShow().getShowTime().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Show has already started");
+        }
+
+        booking.setCancelledSeats(booking.getSeats().stream()
+                .map(Seat::getSeatNumber)
+                .collect(Collectors.joining(", ")));
+        booking.getSeats().forEach(seat -> seat.setBooked(false)); // free again
+        booking.getSeats().clear();
+        booking.setCancelled(true);
+        return booking;
     }
 }
